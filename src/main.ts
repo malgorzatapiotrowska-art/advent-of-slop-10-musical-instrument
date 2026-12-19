@@ -458,7 +458,6 @@ class Lesson {
     this.progress();
     const ex = this.queue[this.i];
     if (!ex) return this.finish();
-    this.attempts++;
     this.stage.innerHTML = '';
     this.stage.className = `stage ex-${ex.kind}`;
     this.el.classList.toggle('no-piano', ex.kind === 'pick');
@@ -564,6 +563,7 @@ class Lesson {
         v = judge(note, notes[pos]?.name, false, pos >= notes.length);
       }
       if (v === 'ignore') return;
+      this.attempts++;
       if (v === 'hit') {
         this.piano.mark(note, 'good');
         pos++;
@@ -593,6 +593,7 @@ class Lesson {
         void b?.offsetWidth;
         b?.classList.add('shake');
         if (guided) {
+          this.mistakes++;
           this.exMistakes++;
           sfx.wrong();
           this.setCoach('think', `Oops, that was ${letter(note)}. Look for the glow!`);
@@ -642,6 +643,7 @@ class Lesson {
     this.stage.append(opts);
     const check = (): void => {
       this.stop?.();
+      this.attempts++;
       const all = [...opts.querySelectorAll('.option')];
       all[ex.answer]?.classList.add('right');
       if (chosen === ex.answer) {
@@ -673,6 +675,7 @@ class Lesson {
     this.piano.onPlay = (note) => {
       if (done) return;
       done = true;
+      this.attempts++;
       this.piano.enabled = false;
       if (note === ex.target) {
         this.xp += 10;
