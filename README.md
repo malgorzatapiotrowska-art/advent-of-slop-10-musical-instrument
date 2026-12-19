@@ -23,6 +23,10 @@ opening of Für Elise. All are public domain and transcribed by hand into `src/m
 Play with mouse, touch or the computer keyboard: `A`–`'` for the white keys (C4 to F5), and `W E T Y U O P` for
 the black keys.
 
+Or plug in a real MIDI keyboard and press **Connect a MIDI keyboard** (on the front page or in free play). The
+browser asks for permission once. Web MIDI works in Chrome and Edge and other Chromium browsers; Safari and Firefox
+do not support it.
+
 ## Sources
 
 - Font: [Nunito](https://fonts.google.com/specimen/Nunito) (SIL Open Font License), via

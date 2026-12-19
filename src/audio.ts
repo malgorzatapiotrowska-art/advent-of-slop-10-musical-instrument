@@ -21,8 +21,10 @@ export function unlockAudio(): void {
 }
 
 /** A plucked, piano-ish tone: a few partials with a quick hammer and a long decay. */
-export function playNote(name: string, seconds = 1.4, when = 0): void {
+/** Plays one note. The returned function cuts it short, even when it was scheduled for later. */
+export function playNote(name: string, seconds = 1.4, when = 0): () => void {
   const { ctx: c, out } = audio();
+  const oscs: OscillatorNode[] = [];
   const f = freq(name);
   const t = c.currentTime + when;
   const decay = Math.max(0.6, seconds * (1.6 - f / 1400));
@@ -55,7 +57,21 @@ export function playNote(name: string, seconds = 1.4, when = 0): void {
     o.connect(g).connect(bus);
     o.start(t);
     o.stop(t + decay + 0.05);
+    oscs.push(o);
   }
+
+  return () => {
+    const now = c.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(0, now);
+    for (const o of oscs) {
+      try {
+        o.stop(now);
+      } catch {
+        // Already stopped by its own schedule.
+      }
+    }
+  };
 }
 
 type Stop = () => void;
@@ -70,14 +86,18 @@ export function playSequence(
 ): Stop {
   const beat = (60 / bpm) * slow;
   const timers: number[] = [];
+  const cuts: (() => void)[] = [];
   let t = 0.08;
   notes.forEach((n, i) => {
-    playNote(n.name, Math.max(0.5, n.beats * beat * 1.4), t);
+    cuts.push(playNote(n.name, Math.max(0.5, n.beats * beat * 1.4), t));
     timers.push(window.setTimeout(() => onNote?.(i), t * 1000));
     t += n.beats * beat;
   });
   timers.push(window.setTimeout(() => onDone?.(), t * 1000 + 150));
-  return () => timers.forEach((id) => clearTimeout(id));
+  return () => {
+    timers.forEach((id) => clearTimeout(id));
+    cuts.forEach((cut) => cut());
+  };
 }
 
 function blip(freqs: number[], step: number, type: OscillatorType, vol: number): void {

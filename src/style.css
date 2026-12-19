@@ -73,6 +73,11 @@ kbd { font: inherit; font-size: 0.8em; font-weight: 800; padding: 1px 5px; borde
 @keyframes bob { 50% { translate: 0 -6px; } }
 
 .free { text-align: center; margin-top: 40px; }
+.midi-btn { margin: 14px auto 0; display: block; }
+/* The countdown on the Continue button of the result screen: fills in three seconds. */
+.result-btns .btn { position: relative; overflow: hidden; }
+.result-btns .btn .cd { position: absolute; inset: 0; background: rgba(255, 255, 255, .35); transform-origin: left; transform: scaleX(0); animation: countdown 3s linear forwards; pointer-events: none; }
+@keyframes countdown { to { transform: scaleX(1); } }
 .tiny { color: var(--muted); font-size: .85rem; line-height: 1.9; }
 
 /* lesson */
