@@ -3,11 +3,16 @@ import '@fontsource-variable/nunito';
 import { playSequence, sfx, unlockAudio } from './audio';
 import { mascot, type Mood } from './mascot';
 import { letter, MELODIES, noteColor, type Melody, type Note } from './melodies';
+import { judge } from './judge';
+import { connectMidiLater, midiButton } from './midi';
 import { Piano } from './piano';
 
 const app = document.querySelector<HTMLElement>('#app');
 if (app === null) throw new Error('Missing #app in index.html');
 const root: HTMLElement = app;
+
+// A MIDI keyboard that is plugged in gets connected by itself, three seconds after the page opens.
+connectMidiLater(3000);
 
 // ---------- saved progress (per browser, best effort) ----------
 
@@ -217,6 +222,7 @@ function home(scrollTo?: string): void {
   root.innerHTML = '';
   root.className = 'home';
   root.append(h(header()));
+  root.append(midiButton());
   const intro = h(`<section class="hello">
       <div class="bubble-say">Hi, I'm <b>Quaver</b>! Pick a song and I'll teach it to you, a few notes at a time.</div>
       ${mascot('cheer', 88)}
@@ -308,6 +314,8 @@ function freePlay(): void {
   </div>`);
   const piano = new Piano();
   wrap.querySelector('.pianowrap')?.append(piano.el);
+  wrap.querySelector('.ltop')?.after(midiButton());
+  wrap.querySelector('.pianowrap')?.append(midiButton());
   const trail = wrap.querySelector<HTMLElement>('.trail');
   piano.onPlay = (note) => {
     const b = h(`<span class="bub pop"></span>`);
@@ -378,6 +386,11 @@ class Lesson {
     this.stage = this.el.querySelector('.stage') as HTMLElement;
     this.foot = this.el.querySelector('.lfoot') as HTMLElement;
     this.el.querySelector('.pianowrap')?.append(this.piano.el);
+    // Playing a key stops whatever the lesson is playing by itself (the demo of a phrase).
+    this.piano.onPress = () => {
+      this.stop?.();
+      this.stop = null;
+    };
     this.el.querySelector('.x')?.addEventListener('click', () => this.quit());
     window.addEventListener('keydown', this.onEnter);
     root.append(this.el);
@@ -499,7 +512,6 @@ class Lesson {
     const demo = (slow: number, glow: boolean): void => {
       this.stop?.();
       demoing = true;
-      this.piano.enabled = false;
       mark();
       bubs.forEach((b) => b.classList.remove('demo'));
       this.stop = playSequence(
@@ -536,10 +548,23 @@ class Lesson {
     else if (ex.kind === 'memory') demo(1, false);
     else mark();
 
+    // A key pressed while the demo sounds stops it and counts, like any other press.
+    const stopDemo = (): void => {
+      this.stop?.();
+      this.stop = null;
+      demoing = false;
+      bubs.forEach((b) => b.classList.remove('demo'));
+      mark();
+    };
+
     this.piano.onPlay = (note) => {
-      if (demoing || pos >= notes.length) return;
-      const want = notes[pos]?.name;
-      if (note === want) {
+      let v = judge(note, notes[pos]?.name, demoing, pos >= notes.length);
+      if (v === 'interrupt') {
+        stopDemo();
+        v = judge(note, notes[pos]?.name, false, pos >= notes.length);
+      }
+      if (v === 'ignore') return;
+      if (v === 'hit') {
         this.piano.mark(note, 'good');
         pos++;
         mark();
@@ -707,18 +732,33 @@ class Lesson {
         <div class="tile t-time"><div class="th">Time</div><div class="tv">⏱ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</div></div>
       </div>
       <p class="streakline">🔥 ${save.streak} day streak</p>
-      <div class="result-btns"><button type="button" class="btn">Continue</button></div>
+      <div class="result-btns"><button type="button" class="btn"><span class="cd"></span><span>Continue</span></button></div>
     </div>`);
+    // The full song plays on this screen. Continue, or the countdown, stops it, even if it has not started yet.
     let stopSong: (() => void) | null = null;
-    el.querySelector('.btn')?.addEventListener('click', () => {
+    let songTimer = 0;
+    const stopAll = (): void => {
+      window.clearTimeout(songTimer);
       stopSong?.();
+      stopSong = null;
+    };
+    el.querySelector('.btn')?.addEventListener('click', () => {
+      stopAll();
       home(this.m.id);
     });
     root.append(el);
     window.scrollTo(0, 0);
     sfx.fanfare();
     confetti();
-    if (final) window.setTimeout(() => (stopSong = playSequence(this.m.phrases.flat(), this.m.bpm)), 900);
+    // Continue on its own three seconds later. If the learner pressed it first, the button is gone by then.
+    const cont = el.querySelector<HTMLButtonElement>('.btn');
+    window.setTimeout(() => {
+      if (cont?.isConnected) cont.click();
+    }, 3000);
+    if (final)
+      songTimer = window.setTimeout(() => {
+        if (el.isConnected) stopSong = playSequence(this.m.phrases.flat(), this.m.bpm);
+      }, 900);
   }
 }
 

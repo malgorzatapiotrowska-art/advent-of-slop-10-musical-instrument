@@ -1,6 +1,7 @@
 // An on-screen keyboard, C4 to F5, playable by mouse, touch and computer keys.
 import { playNote } from './audio';
 import { letter, noteColor } from './melodies';
+import { onMidiNote } from './midi';
 
 const WHITES = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5'];
 const BLACKS: [string, number][] = [
@@ -20,7 +21,10 @@ export class Piano {
   private keys = new Map<string, HTMLElement>();
   private byComputerKey = new Map<string, string>();
   onPlay: (note: string) => void = () => {};
+  /** Called on every press, before anything else: the learner is playing, so automatic playback stops. */
+  onPress: () => void = () => {};
   enabled = true;
+  private offMidi: () => void;
 
   constructor() {
     this.el = document.createElement('div');
@@ -35,6 +39,10 @@ export class Piano {
       this.el.append(k);
     });
     window.addEventListener('keydown', this.onKey);
+    // A MIDI keyboard plays the piano only while it is on the screen, like the computer keys.
+    this.offMidi = onMidiNote((note) => {
+      if (document.body.contains(this.el)) this.press(note);
+    });
   }
 
   private makeKey(note: string, kind: 'white' | 'black', ck: string): HTMLElement {
@@ -63,6 +71,7 @@ export class Piano {
   };
 
   press(note: string): void {
+    this.onPress();
     playNote(note);
     this.flash(note);
     if (this.enabled) this.onPlay(note);
@@ -88,6 +97,7 @@ export class Piano {
 
   destroy(): void {
     window.removeEventListener('keydown', this.onKey);
+    this.offMidi();
     this.el.remove();
   }
 }
